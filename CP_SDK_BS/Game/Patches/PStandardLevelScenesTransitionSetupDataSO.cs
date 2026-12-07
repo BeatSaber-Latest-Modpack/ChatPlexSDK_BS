@@ -5,8 +5,14 @@ namespace CP_SDK_BS.Game.Patches
     /// <summary>
     /// Level data finder
     /// </summary>
-    [HarmonyPatch(typeof(MenuTransitionsHelper))]
-    [HarmonyPatch(nameof(MenuTransitionsHelper.StartStandardLevel))]
+    /// <remarks>
+    /// Patches StandardLevelScenesTransitionSetupData.Init rather than MenuTransitionsHelper.StartStandardLevel:
+    /// some mods start solo levels without going through MenuTransitionsHelper (e.g. BeatLeader's ReplayerLauncher
+    /// calls Init + GameScenesManager.PushScenes directly), which left Logic.LevelData null for those levels.
+    /// Every solo level start goes through Init, and MenuTransitionsHelper.StartStandardLevel calls it too.
+    /// </remarks>
+    [HarmonyPatch(typeof(StandardLevelScenesTransitionSetupData))]
+    [HarmonyPatch(nameof(StandardLevelScenesTransitionSetupData.Init))]
     public class PStandardLevelScenesTransitionSetupDataSO : StandardLevelScenesTransitionSetupData
     {
         /// <summary>
@@ -20,18 +26,18 @@ namespace CP_SDK_BS.Game.Patches
         /// <summary>
         /// Postfix
         /// </summary>
-        internal static void Postfix(ref MenuTransitionsHelper __instance)
+        internal static void Postfix(StandardLevelScenesTransitionSetupData __instance)
         {
             m_LevelData = new LevelData()
             {
                 Type = LevelType.Solo,
-                Data = __instance._standardLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
+                Data = __instance.gameplayCoreSceneSetupData
             };
 
             Logic.FireLevelStarted(m_LevelData);
 
-            __instance._standardLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
-            __instance._standardLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
+            __instance.didFinishEvent -= OnDidFinishEvent;
+            __instance.didFinishEvent += OnDidFinishEvent;
         }
 
         ////////////////////////////////////////////////////////////////////////////
