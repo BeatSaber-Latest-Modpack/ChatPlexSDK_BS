@@ -17,11 +17,10 @@ namespace CP_SDK_BS.Game
     {
         private static List<Action>                         m_ReloadSongsCallbacks = new List<Action>(10);
 
-        private static BeatmapCharacteristicCollection      m_BeatmapCharacteristicCollection;
+        private static StandardLevelDetailViewController    m_StandardLevelDetailViewController;
         private static BeatmapLevelsModel                   m_BeatmapLevelsModel;
         private static CancellationTokenSource              m_GetLevelCancellationTokenSource;
         private static CancellationTokenSource              m_GetLevelEntitlementStatusTokenSource;
-        private static MenuTransitionsHelper                m_MenuTransitionsHelper;
         private static SimpleLevelStarter                   m_SimpleLevelStarter;
         private static PlayerDataModel                      m_PlayerDataModel;
 
@@ -154,36 +153,39 @@ namespace CP_SDK_BS.Game
         ////////////////////////////////////////////////////////////////////////////
 
         /// <summary>
-        /// Try get BeatmapCharacteristicSO by serialized name
+        /// Try get BeatmapCharacteristic by serialized name
         /// </summary>
         /// <param name="p_SerializedName">Characteristic serialized name</param>
-        /// <param name="p_BeatmapCharacteristicSO">OUT BeatmapCharacteristicSO</param>
+        /// <param name="p_BeatmapCharacteristic">OUT BeatmapCharacteristic</param>
         /// <returns>true or false</returns>
-        public static bool TryGetBeatmapCharacteristicSOBySerializedName(string p_SerializedName, out BeatmapCharacteristicSO p_BeatmapCharacteristicSO)
+        public static bool TryGetBeatmapCharacteristicSOBySerializedName(string p_SerializedName, out BeatmapCharacteristic p_BeatmapCharacteristic)
         {
-            p_BeatmapCharacteristicSO = null;
+            p_BeatmapCharacteristic = default;
+
+            if (string.IsNullOrEmpty(p_SerializedName))
+                return false;
 
             var l_SanatizedSerializedName = SanitizeBeatmapCharacteristicSOSerializedName(p_SerializedName);
-            var l_Result                  = null as BeatmapCharacteristicSO;
+            return BeatmapCharacteristicExtensions.BeatmapCharacteristicFromSerializedName(l_SanatizedSerializedName, out p_BeatmapCharacteristic);
+        }
+        /// <summary>
+        /// Get icon for a BeatmapCharacteristic
+        /// </summary>
+        /// <param name="p_BeatmapCharacteristic">Characteristic</param>
+        /// <returns>Icon or null</returns>
+        public static Sprite GetBeatmapCharacteristicIcon(BeatmapCharacteristic p_BeatmapCharacteristic)
+        {
+            if (!m_StandardLevelDetailViewController)
+                m_StandardLevelDetailViewController = Resources.FindObjectsOfTypeAll<StandardLevelDetailViewController>().FirstOrDefault(x => x._beatmapCharacteristicCollection != null);
 
-            if (m_BeatmapCharacteristicCollection == null)
+            var l_BeatmapCharacteristicCollection = m_StandardLevelDetailViewController ? m_StandardLevelDetailViewController._beatmapCharacteristicCollection : null;
+            if (l_BeatmapCharacteristicCollection == null)
             {
-                var l_CustomLevelLoader = Resources.FindObjectsOfTypeAll<CustomLevelLoader>().FirstOrDefault();
-                m_BeatmapCharacteristicCollection = l_CustomLevelLoader?._beatmapCharacteristicCollection;
+                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Levels.GetBeatmapCharacteristicIcon] Invalid BeatmapCharacteristicCollection");
+                return null;
             }
 
-            if (m_BeatmapCharacteristicCollection == null)
-            {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Levels.TryGetBeatmapCharacteristicSOBySerializedName] Invalid BeatmapCharacteristicCollection");
-                return false;
-            }
-
-            l_Result = m_BeatmapCharacteristicCollection.GetBeatmapCharacteristicBySerializedName(l_SanatizedSerializedName);
-
-            if (l_Result != null)
-                p_BeatmapCharacteristicSO = l_Result;
-
-            return l_Result != null;
+            return l_BeatmapCharacteristicCollection.GetBeatmapCharacteristicIcon(p_BeatmapCharacteristic);
         }
         /// <summary>
         /// Sanitize BeatmapCharacteristicSO serialized name
@@ -220,8 +222,8 @@ namespace CP_SDK_BS.Game
         public static int GetBeatmapCharacteristicSOOrdering(string p_CharacteristicName)
         {
             var l_SerializedName = SanitizeBeatmapCharacteristicSOSerializedName(p_CharacteristicName);
-            if (TryGetBeatmapCharacteristicSOBySerializedName(l_SerializedName, out var l_CharacteristicSO))
-                return l_CharacteristicSO.sortingOrder;
+            if (TryGetBeatmapCharacteristicSOBySerializedName(l_SerializedName, out var l_Characteristic))
+                return l_Characteristic.SortingOrder();
 
             return 1000;
         }
@@ -394,30 +396,30 @@ namespace CP_SDK_BS.Game
         /// Check if a difficulty is present in a BeatmapLevel
         /// </summary>
         /// <param name="p_BeatmapLevel">Input beatmap level</param>
-        /// <param name="p_BeatmapCharacteristicSO">Desired BeatmapCharacteristicSO</param>
+        /// <param name="p_BeatmapCharacteristic">Desired BeatmapCharacteristic</param>
         /// <param name="p_BeatmapDifficulty">Desired BeatmapDifficulty</param>
         /// <returns>True or false</returns>
-        public static bool BeatmapLevel_HasDifficulty(BeatmapLevel p_BeatmapLevel, BeatmapCharacteristicSO p_BeatmapCharacteristicSO, BeatmapDifficulty p_BeatmapDifficulty)
+        public static bool BeatmapLevel_HasDifficulty(BeatmapLevel p_BeatmapLevel, BeatmapCharacteristic p_BeatmapCharacteristic, BeatmapDifficulty p_BeatmapDifficulty)
         {
-            return BeatmapLevel_TryGetBeatmapKey(p_BeatmapLevel, p_BeatmapCharacteristicSO, p_BeatmapDifficulty, out var _) == true;
+            return BeatmapLevel_TryGetBeatmapKey(p_BeatmapLevel, p_BeatmapCharacteristic, p_BeatmapDifficulty, out var _) == true;
         }
         /// <summary>
         /// Try get a beatmap key from a BeatmapLevel
         /// </summary>
         /// <param name="p_BeatmapLevel">Input beatmap level</param>
-        /// <param name="p_BeatmapCharacteristicSO">Desired BeatmapCharacteristicSO</param>
+        /// <param name="p_BeatmapCharacteristic">Desired BeatmapCharacteristic</param>
         /// <param name="p_BeatmapDifficulty">Desired BeatmapDifficulty</param>
         /// <param name="p_BeatmapKey">Out beatmap key</param>
         /// <returns>True or false</returns>
-        public static bool BeatmapLevel_TryGetBeatmapKey(BeatmapLevel p_BeatmapLevel, BeatmapCharacteristicSO p_BeatmapCharacteristicSO, BeatmapDifficulty p_BeatmapDifficulty, out BeatmapKey p_BeatmapKey)
+        public static bool BeatmapLevel_TryGetBeatmapKey(BeatmapLevel p_BeatmapLevel, BeatmapCharacteristic p_BeatmapCharacteristic, BeatmapDifficulty p_BeatmapDifficulty, out BeatmapKey p_BeatmapKey)
         {
             p_BeatmapKey = default;
-            if (p_BeatmapLevel == null || p_BeatmapCharacteristicSO == null)
+            if (p_BeatmapLevel == null)
                 return false;
 
             foreach (var l_BeatmapKey in p_BeatmapLevel.GetBeatmapKeys())
             {
-                if (l_BeatmapKey.beatmapCharacteristic.serializedName != p_BeatmapCharacteristicSO.serializedName)
+                if (l_BeatmapKey.characteristic != p_BeatmapCharacteristic)
                     continue;
                 if (l_BeatmapKey.difficulty != p_BeatmapDifficulty)
                     continue;
@@ -432,17 +434,17 @@ namespace CP_SDK_BS.Game
         /// Try get custom requirements for a BeatmapLevel->BeatmapCharacteristicSO->BeatmapDifficulty
         /// </summary>
         /// <param name="p_BeatmapLevel">Input beatmap level</param>
-        /// <param name="p_BeatmapCharacteristicSO">Desired BeatmapCharacteristicSO</param>
+        /// <param name="p_BeatmapCharacteristic">Desired BeatmapCharacteristic</param>
         /// <param name="p_BeatmapDifficulty">Desired BeatmapDifficulty</param>
         /// <param name="p_CustomRequirements">OUT custom requirements</param>
         /// <returns>true or false</returns>
         public static bool TryGetCustomRequirementsFor( BeatmapLevel            p_BeatmapLevel,
-                                                        BeatmapCharacteristicSO p_BeatmapCharacteristicSO,
+                                                        BeatmapCharacteristic   p_BeatmapCharacteristic,
                                                         BeatmapDifficulty       p_BeatmapDifficulty,
                                                         out List<string>        p_CustomRequirements)
         {
             p_CustomRequirements = null;
-            if (p_BeatmapLevel == null || p_BeatmapCharacteristicSO == null)
+            if (p_BeatmapLevel == null)
                 return false;
 
             if (!LevelID_IsCustom(p_BeatmapLevel.levelID)
@@ -457,9 +459,9 @@ namespace CP_SDK_BS.Game
             {
                 return x._difficulty == p_BeatmapDifficulty
                         && (
-                                x._beatmapCharacteristicName == p_BeatmapCharacteristicSO.characteristicNameLocalizationKey
+                                x._beatmapCharacteristicName == p_BeatmapCharacteristic.NameLocalizationKey()
                             ||
-                                x._beatmapCharacteristicName == p_BeatmapCharacteristicSO.serializedName
+                                x._beatmapCharacteristicName == p_BeatmapCharacteristic.SerializedName()
                             );
             });
 
@@ -558,27 +560,26 @@ namespace CP_SDK_BS.Game
         /// <param name="songFinishedCallback">Callback when the song is finished</param>
         /// <param name="menuButtonText">Menu button text</param>
         public static void StartBeatmapLevel(BeatmapLevel                            level,
-                                             BeatmapCharacteristicSO                 characteristic,
+                                             BeatmapCharacteristic                   characteristic,
                                              BeatmapDifficulty                       difficulty,
                                              IBeatmapLevelData                       beatmapLevelData,
                                              OverrideEnvironmentSettings             overrideEnvironmentSettings                                   = null,
                                              ColorScheme                             colorScheme                                                   = null,
-                                             ColorSchemesSettings.ColorOverrideType? colorOverrideType                                             = null,
+                                             PlayerSaveData.ColorOverrideType? colorOverrideType                                             = null,
                                              GameplayModifiers                       gameplayModifiers                                             = null,
                                              PlayerSpecificSettings                  playerSettings                                                = null,
-                                             Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults> songFinishedCallback = null,
+                                             Action<StandardLevelScenesTransitionSetupData, LevelCompletionResults> songFinishedCallback = null,
                                              string                                  menuButtonText                                                = "Menu")
         {
             if (level == null)
                 return;
 
-            if (!m_MenuTransitionsHelper)
-                m_MenuTransitionsHelper = Resources.FindObjectsOfTypeAll<MenuTransitionsHelper>().First();
-
             if (!m_SimpleLevelStarter)
                 m_SimpleLevelStarter = Resources.FindObjectsOfTypeAll<SimpleLevelStarter>().FirstOrDefault();
 
-            if (m_MenuTransitionsHelper && m_SimpleLevelStarter)
+            var l_MenuTransitionsHelper = m_SimpleLevelStarter ? m_SimpleLevelStarter._menuTransitionsHelper : null;
+
+            if (l_MenuTransitionsHelper != null)
             {
                 try
                 {
@@ -588,7 +589,7 @@ namespace CP_SDK_BS.Game
                     {
                         CP_SDK.ChatPlexSDK.Logger.Error(
                             $"[CP_SDK_BS.Game][Level.StartBeatmapLevel] Beatmap key not found for '{level.levelID}', "
-                            + $"'{characteristic.serializedName}'/'{difficulty}'"
+                            + $"'{characteristic.SerializedName()}'/'{difficulty}'"
                         );
                         return;
                     }
@@ -597,13 +598,13 @@ namespace CP_SDK_BS.Game
                         backButtonText: menuButtonText
                     );
 
-                    m_MenuTransitionsHelper.StartStandardLevel(
-                        gameMode:                               "Solo",
+                    l_MenuTransitionsHelper.StartStandardLevel(
+                        gameMode:                               GameMode.Solo,
                         beatmapKey:                             in l_BeatmapKey,
                         beatmapLevel:                           level,
                         overrideEnvironmentSettings:            overrideEnvironmentSettings,
                         playerOverrideColorScheme:              colorScheme,
-                        playerOverrideLightshowColors:          colorOverrideType == ColorSchemesSettings.ColorOverrideType.All ? true : false,
+                        playerOverrideLightshowColors:          colorOverrideType == PlayerSaveData.ColorOverrideType.All ? true : false,
                         gameplayModifiers:                      gameplayModifiers ?? new GameplayModifiers(),
                         playerSpecificSettings:                 playerSettings ?? new PlayerSpecificSettings(),
                         practiceSettings:                       null,
@@ -613,8 +614,7 @@ namespace CP_SDK_BS.Game
                         afterSceneSwitchToGameplayCallback:     null,
                         levelFinishedCallback:                  songFinishedCallback,
                         levelRestartedCallback:                 null,
-                        beatmapLevelData:                       null,
-                        recordingToolData:                      null
+                        beatmapLevelData:                       null
                     );
                 }
                 catch (Exception l_Exception)
@@ -640,10 +640,12 @@ namespace CP_SDK_BS.Game
             if (m_BeatmapLevelsModel == null)
                 m_BeatmapLevelsModel = Resources.FindObjectsOfTypeAll<MainFlowCoordinator>().FirstOrDefault(x => x._beatmapLevelsModel != null)?._beatmapLevelsModel;
 
-            if (!m_MenuTransitionsHelper)
-                m_MenuTransitionsHelper = Resources.FindObjectsOfTypeAll<MenuTransitionsHelper>().First();
+            if (!m_SimpleLevelStarter)
+                m_SimpleLevelStarter = Resources.FindObjectsOfTypeAll<SimpleLevelStarter>().FirstOrDefault();
 
-            if (m_BeatmapLevelsModel != null)
+            var l_MenuTransitionsHelper = m_SimpleLevelStarter ? m_SimpleLevelStarter._menuTransitionsHelper : null;
+
+            if (m_BeatmapLevelsModel != null && l_MenuTransitionsHelper != null)
             {
                 m_GetLevelCancellationTokenSource?.Cancel();
                 m_GetLevelCancellationTokenSource = new CancellationTokenSource();
@@ -653,7 +655,7 @@ namespace CP_SDK_BS.Game
                 LoadBeatmapLevelDataResult? l_Result = null;
                 try
                 {
-                    var l_BeatmapLevelDataVersion = await m_MenuTransitionsHelper._beatmapLevelsEntitlementModel.GetLevelDataVersionAsync(p_LevelID, l_Token);
+                    var l_BeatmapLevelDataVersion = await l_MenuTransitionsHelper._beatmapLevelsEntitlementModel.GetLevelDataVersionAsync(p_LevelID, l_Token);
                     l_Token.ThrowIfCancellationRequested();
                     l_Result = await m_BeatmapLevelsModel.LoadBeatmapLevelDataAsync(p_LevelID, l_BeatmapLevelDataVersion, l_Token).ConfigureAwait(false);
                 }
@@ -698,12 +700,12 @@ namespace CP_SDK_BS.Game
         /// <param name="p_HaveAnyScore">Have any score set</param>
         /// <param name="p_HaveAllScores">Have all scores set</param>
         /// <returns>Scores</returns>
-        public static Dictionary<BeatmapCharacteristicSO, List<(BeatmapDifficulty, int)>> GetScoresByLevelID(string p_LevelID, out bool p_HaveAnyScore, out bool p_HaveAllScores)
+        public static Dictionary<BeatmapCharacteristic, List<(BeatmapDifficulty, int)>> GetScoresByLevelID(string p_LevelID, out bool p_HaveAnyScore, out bool p_HaveAllScores)
         {
             p_HaveAnyScore  = false;
             p_HaveAllScores = true;
 
-            var l_Results = new Dictionary<BeatmapCharacteristicSO, List<(BeatmapDifficulty, int)>>();
+            var l_Results = new Dictionary<BeatmapCharacteristic, List<(BeatmapDifficulty, int)>>();
             if (m_PlayerDataModel == null || !m_PlayerDataModel)
             {
                 m_PlayerDataModel = Resources.FindObjectsOfTypeAll<PlayerDataModel>().FirstOrDefault();
@@ -726,18 +728,18 @@ namespace CP_SDK_BS.Game
             var l_LevelStatsData    = l_PlayerData?.levelsStatsData;
             foreach (var l_BeatmapKey in l_BeatmapLevel.GetBeatmapKeys())
             {
-                if (!l_Results.ContainsKey(l_BeatmapKey.beatmapCharacteristic))
-                    l_Results.Add(l_BeatmapKey.beatmapCharacteristic, new List<(BeatmapDifficulty, int)>());
+                if (!l_Results.ContainsKey(l_BeatmapKey.characteristic))
+                    l_Results.Add(l_BeatmapKey.characteristic, new List<(BeatmapDifficulty, int)>());
 
                 if (l_LevelStatsData.TryGetValue(l_BeatmapKey, out var l_PlayerLevelStatsData) && l_PlayerLevelStatsData.playCount > 0)
                 {
                     p_HaveAnyScore = true;
-                    l_Results[l_BeatmapKey.beatmapCharacteristic].Add((l_BeatmapKey.difficulty, l_PlayerLevelStatsData.highScore));
+                    l_Results[l_BeatmapKey.characteristic].Add((l_BeatmapKey.difficulty, l_PlayerLevelStatsData.highScore));
                 }
                 else
                 {
                     p_HaveAllScores = false;
-                    l_Results[l_BeatmapKey.beatmapCharacteristic].Add((l_BeatmapKey.difficulty, -1));
+                    l_Results[l_BeatmapKey.characteristic].Add((l_BeatmapKey.difficulty, -1));
                 }
             }
 

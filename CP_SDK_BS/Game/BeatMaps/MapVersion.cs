@@ -64,8 +64,8 @@ namespace CP_SDK_BS.Game.BeatMaps
                 var l_BeatmapCharacteristicSOSerializedName = Levels.SanitizeBeatmapCharacteristicSOSerializedName(p_BeatmapCharacteristicSerializedName);
                 foreach (var l_Diff in diffs)
                 {
-                    if (   !Levels.TryGetBeatmapCharacteristicSOBySerializedName(l_Diff.characteristic, out var l_CharacteristicSO)
-                        || l_CharacteristicSO.serializedName != l_BeatmapCharacteristicSOSerializedName)
+                    if (   !Levels.TryGetBeatmapCharacteristicSOBySerializedName(l_Diff.characteristic, out var l_Characteristic)
+                        || l_Characteristic.SerializedName() != l_BeatmapCharacteristicSOSerializedName)
                         continue;
 
                     l_Result.Add(l_Diff);
