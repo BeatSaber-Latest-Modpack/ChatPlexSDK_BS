@@ -293,7 +293,16 @@ namespace ChatPlexSDK_BS
                     return;
 
                 m_HMUIDeactivatedScreens.Add(p_HMUIScreen.gameObject);
+
+                /// Disable hover hints first so their OnDisable doesn't move the hint panel while the screen is deactivating
+                var l_HoverHints = p_HMUIScreen.GetComponentsInChildren<HMUI.HoverHint>(false);
+                foreach (var l_HoverHint in l_HoverHints)
+                    l_HoverHint.enabled = false;
+
                 p_HMUIScreen.gameObject.SetActive(false);
+
+                foreach (var l_HoverHint in l_HoverHints)
+                    l_HoverHint.enabled = true;
             }
 
             if (m_HMUIScreenSystem == null || !m_HMUIScreenSystem)
