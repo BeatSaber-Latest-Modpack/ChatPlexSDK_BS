@@ -97,8 +97,8 @@ namespace CP_SDK_BS.Game
         {
             if (TryGetHashFromLevelID(p_LevelID, out var l_LevelHash))
             {
-                /// Level hash is sanitized by TryGetHashFromLevelID
-                return $"custom_level_{l_LevelHash}";
+                /// Level hash is sanitized by TryGetHashFromLevelID, which also drops the " WIP" SongCore adds to the ID of WIP levels
+                return $"custom_level_{l_LevelHash}{(l_LevelHash.Length == 40 && p_LevelID.EndsWith(" WIP") ? " WIP" : "")}";
             }
 
             return p_LevelID;
