@@ -54,7 +54,7 @@ namespace CP_SDK_BS.Game.Patches
         /// </summary>
         /// <param name="p_Transition">Transition data</param>
         /// <param name="p_LevelCompletionResult">Completion result</param>
-        private static void OnDidFinishEvent(MissionLevelScenesTransitionSetupDataSO p_Transition, MissionCompletionResults p_LevelCompletionResult)
+        private static void OnDidFinishEvent(MissionLevelScenesTransitionSetupData p_Transition, MissionCompletionResults p_LevelCompletionResult)
         {
             if (m_LevelData == null)
                 return;

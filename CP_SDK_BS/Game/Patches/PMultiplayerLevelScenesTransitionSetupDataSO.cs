@@ -8,7 +8,7 @@ namespace CP_SDK_BS.Game.Patches
     /// </summary>
     [HarmonyPatch(typeof(MenuTransitionsHelper))]
     [HarmonyPatch(nameof(MenuTransitionsHelper.StartMultiplayerLevel))]
-    public class PMultiplayerLevelScenesTransitionSetupDataSO : MultiplayerLevelScenesTransitionSetupDataSO
+    public class PMultiplayerLevelScenesTransitionSetupDataSO : MultiplayerLevelScenesTransitionSetupData
     {
         /// <summary>
         /// Level data cache
@@ -26,15 +26,15 @@ namespace CP_SDK_BS.Game.Patches
             var l_LevelData = new LevelData()
             {
                 Type = LevelType.Multiplayer,
-                Data = __instance.multiplayerLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
+                Data = __instance._multiplayerLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
             };
 
             Logic.FireLevelStarted(l_LevelData);
 
             m_LevelData = l_LevelData;
 
-            __instance.multiplayerLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
-            __instance.multiplayerLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
+            __instance._multiplayerLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
+            __instance._multiplayerLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -56,7 +56,7 @@ namespace CP_SDK_BS.Game.Patches
         /// <param name="p_Transition">Transition data</param>
         /// <param name="p_LevelCompletionResult">Completion result</param>
         /// <param name="p_OtherPlayersLevelCompletionResults">Other player results</param>
-        private static void OnDidFinishEvent(MultiplayerLevelScenesTransitionSetupDataSO p_Transition, MultiplayerResultsData p_MultiplayerResultsData)
+        private static void OnDidFinishEvent(MultiplayerLevelScenesTransitionSetupData p_Transition, MultiplayerResultsData p_MultiplayerResultsData)
         {
             if (m_LevelData == null)
                 return;
